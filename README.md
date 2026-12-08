@@ -1,7 +1,9 @@
 # About this project
-an axiom sandbox, where you can experiment, with an theorem generator. 
+a theorem generator, where you can experiment, with an theorem generator. 
 
-Surjection from natural numbers to most of true statement* in your system is guarantee, but injection not always true.
+you can express all of the axiom using finitary logic, so yet graph theory-related might not fully portable.
+
+Surjection from natural numbers to most of true statement* in the given system is guarantee, but injection not always true.
 
 this serve as a recreational tool rather than a serious math project. keep that in mind.
 
