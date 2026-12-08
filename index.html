@@ -28,12 +28,12 @@ button{font:inherit;margin:4px 4px 4px 0}
 </section>
 
 <h3>2. Built-in (cannot be removed)</h3>
-<pre class="lock">Symbols: ∀ ∃ ∧ ∨ ¬ → ↔ ∈ = ≠  (ASCII: forall exists & | ~ -> <-> in !=), + - * / ^, functions f(a, b)
+<pre class="lock">Symbols: ∀ ∃ ∧ ∨ ¬ → ↔ ∈ = ≠  (ASCII: forall exists & | ~ -> <-> in !=), functions f(a, b). Arithmetic: add(a,b), sub(a,b), mul(a,b), div(a,b), pow(a,b), neg(a).
 Inference rules (digits):
 0: Reflexivity   starts with x = x
-1: Symmetry      A = B ⇒ B = A (also for ↔)
+1: Symmetry      A = B -> B = A (also for ↔)
 2: Cancellation  f(…a…) = f(…b…) ⇒ a = b, only when the other arguments are identical AND one of your axioms
-                 states injectivity in that argument (e.g. S(x) = S(y) → x = y, or x + z = y + z → x = y)
+                 states injectivity in that argument (e.g. S(x) = S(y) → x = y, or add(x, z) = add(y, z) → x = y)
 Your axioms act on the current theorem according to their form:
 - = or ↔ top-level : Leibniz (substitute at first matching position, direction → then ←; capture-free,
                       variables not fixed by the match become fresh)
@@ -43,8 +43,8 @@ Your axioms act on the current theorem according to their form:
 <h3>3. Your axioms</h3>
 <p>One axiom per line. Lines starting with # are ignored. Leading ∀ quantifiers are stripped (free variables act as schematic variables). Lowercase variables (x, y...) match terms. Schematic predicates/relations are P Q R F G H (add more with a line like <code>@schematic T U</code>); a schematic F(y, z) is matched by abstracting over the bound variables y, z. Every step is re-checked: a substitution is used only if it reproduces the theorem exactly (up to renaming of bound variables).</p>
 <div>Load preset: <span id="presets"></span></div>
-<textarea id="ax" rows="9">∀x x + 0 = x
-∀x ∀y x + S(y) = S(x + y)</textarea>
+<textarea id="ax" rows="9">∀x add(x, 0) = x
+∀x ∀y add(x, S(y)) = S(add(x, y))</textarea>
 <div id="list"></div>
 
 <h3>4. Enter number n</h3>
@@ -60,8 +60,8 @@ Your axioms act on the current theorem according to their form:
 
 <script>
 const BUILTIN = ['Reflexivity', 'Symmetry', 'Cancellation'];
-const TP = {'+':1,'-':1,'*':2,'/':2,'^':3}, LP = {'↔':1,'→':2,'∨':3,'∧':4}, RIGHT = {'^':1,'→':1};
-const PA = {...LP,'+':11,'-':11,'*':12,'/':12,'^':13}, REL = ['=','≠','∈','∉'];
+const LP = {'↔':1,'→':2,'∨':3,'∧':4}, RIGHT = {'→':1};
+const PA = {...LP}, REL = ['=','≠','∈'];
 const MAP = {'->':'→','<->':'↔','&':'∧','|':'∨','~':'¬','!=':'≠',forall:'∀',exists:'∃','in':'∈'};
 const mk = (h, a) => ({h, a: a || []});
 const isTermVar = t => t.a.length === 0 && /^[a-z]\d*$/.test(t.h);
@@ -71,7 +71,7 @@ let freshId = 0;
 const freshVar = base => `${base.replace(/\d+$/, '') || 'v'}_${++freshId}`;
 
 function tokenize(s){
-  const re = /<->|->|!=|[∀∃∧∨¬→↔∈∉≠.=Α-Ωα-ω&|~]|[A-Za-z0-9_']+|[-+*\/^(),]/g;
+  const re = /<->|->|!=|[∀∃∧∨¬→↔∈≠=Α-Ωα-ω&|~]|[A-Za-z0-9_']+|[(),]/g;
   if (s.replace(re, '').trim()) throw new Error('Unexpected character in: ' + s);
   return (s.match(re) || []).map(x => MAP[x] || x);
 }
@@ -79,12 +79,7 @@ function tokenize(s){
 function parse(s){
   const tk = tokenize(s); let i = 0;
   const pk = () => tk[i];
-  function expr(p){
-    let l = unary();
-    for(;;){ const op = pk(), pr = TP[op]; if (!pr || pr < p) break; i++; l = mk(op, [l, expr(RIGHT[op] ? pr : pr + 1)]); }
-    return l;
-  }
-  function unary(){ if (pk() === '-'){ i++; return mk('neg', [expr(4)]); } return prim(); }
+  function expr(p){ return prim(); }
   function prim(){
     const t = tk[i++];
     if (t === undefined) throw new Error('Missing expression in: ' + s);
@@ -106,7 +101,7 @@ function parse(s){
   function un(){
     const t = pk();
     if (t === '¬'){ i++; return mk('¬', [un()]); }
-    if (t === '∀' || t === '∃'){ i++; const v = tk[i++]; if (pk() === '.') i++; return mk(t + v, [fm(1)]); }
+    if (t === '∀' || t === '∃'){ i++; const v = tk[i++]; return mk(t + v, [fm(1)]); }
     const sv = i;
     try { const a = expr(1); if (REL.includes(pk())){ const r = tk[i++]; return mk(r, [a, expr(1)]); } return a; }
     catch (e){ i = sv; if (pk() === '('){ i++; const f = fm(1); if (pk() !== ')') throw new Error('Missing ) in: ' + s); i++; return f; } throw e; }
@@ -159,15 +154,9 @@ function aeq(a, b, m = []){
 
 function str(t, pp = 0){
   const h = t.h, a = t.a;
-  if (h === 'neg' && a.length === 1) return '-' + str(a[0], 14);
   if (h === '¬' && a.length === 1) return '¬' + str(a[0], 5);
   if (REL.includes(h) && a.length === 2) return str(a[0], 10) + ' ' + h + ' ' + str(a[1], 10);
   if ((h[0] === '∀' || h[0] === '∃') && h.length > 1 && a.length === 1){ const s = h + ' ' + str(a[0]); return pp ? '(' + s + ')' : s; }
-  if (PA[h] && a.length === 2){
-    const p = PA[h], r = !!RIGHT[h];
-    const s = str(a[0], r ? p + 1 : p) + ' ' + h + ' ' + str(a[1], r ? p : p + 1);
-    return p < pp ? '(' + s + ')' : s;
-  }
   return h + (a.length ? '(' + a.map(x => str(x)).join(', ') + ')' : '');
 }
 
@@ -408,18 +397,17 @@ const PRESETS = {
     '∃e (ty(e, 0) ∧ ∀x (ty(x, 0) → (ty(suc(x), 0) ∧ suc(x) ≠ e)))',
     '∀x ∀y (suc(x) = suc(y) → x = y)'
   ],
-  'PA': ['# PA: language 0, S, +, *; P is a schematic predicate',
-    '∀x ¬(S(x) = 0)', '∀x ∀y (S(x) = S(y) → x = y)', '∀x x + 0 = x', '∀x ∀y x + S(y) = S(x + y)',
-    '∀x x * 0 = 0', '∀x ∀y x * S(y) = x * y + x', '(P(0) ∧ ∀x (P(x) → P(S(x)))) → ∀x P(x)'],
-  'ZF': ['# ZF: only ∈ and =; P, F are schematic', EXT, FND, PAIR, UNI, POW, SEP, REPL, INF],
+  'PA': ['# PA: language 0, S, add, mul; P is a schematic predicate',
+    '∀x ¬(S(x) = 0)', '∀x ∀y (S(x) = S(y) → x = y)', '∀x add(x, 0) = x', '∀x ∀y add(x, S(y)) = S(add(x, y))',
+    '∀x mul(x, 0) = 0', '∀x ∀y mul(x, S(y)) = add(mul(x, y), x)', '(P(0) ∧ ∀x (P(x) → P(S(x)))) → ∀x P(x)'],
   'ZFC': ['# ZFC = ZF + Axiom of Choice (last line)', EXT, FND, PAIR, UNI, POW, SEP, REPL, INF, AC],
   'KP': ['# KP: Δ0-separation and Δ0-collection using schematic P, F', EXT, FND, PAIR, UNI, SEP,
     '∀x ((∀y (y ∈ x → ∃z F(y, z))) → ∃u ∀y (y ∈ x → ∃z (z ∈ u ∧ F(y, z))))'],
-  'Z_ω': ['# Z_ω: Zermelo set theory with Infinity', EXT, FND, PAIR, UNI, POW, SEP, INF]
 };
-PRESETS['Church+AC'] = [...PRESETS['Church'],
+PRESETS['Church'].push(
   '# Axiom of choice at every level: ch picks a member of every nonempty level-S(n) predicate',
-  '∀n (lvl(n) → ∀P ((ty(P, S(n)) ∧ ∃x (ty(x, n) ∧ x ∈ P)) → (ty(ch(P), n) ∧ ch(P) ∈ P)))'];
+  '∀n (lvl(n) → ∀P ((ty(P, S(n)) ∧ ∃x (ty(x, n) ∧ x ∈ P)) → (ty(ch(P), n) ∧ ch(P) ∈ P)))'
+);
 for (const name in PRESETS){
   const b = document.createElement('button'); b.textContent = name;
   b.onclick = () => { $('ax').value = PRESETS[name].join('\n'); run(); };
