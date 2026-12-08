@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Theorem Generator from Axioms</title>
-<meta name="claude:search" content="Interactive generator of theorems from a user-supplied axiom list. A natural number is read in base N as a sequence of inference steps (reflexivity, symmetry, cancellation, Leibniz rewriting, modus ponens). Presets include PA, Z_ω, ZF, ZFC with the axiom of choice, KP and Church type theory with and without choice.">
+<meta name="claude:search" content="Interactive generator of theorems from a user-supplied axiom list. A natural number is read in base N as a sequence of inference steps (reflexivity, symmetry, cancellation, Leibniz rewriting, modus ponens). Presets include PA, ZFC, KP, and Church type theory with the axiom of choice.">
 <style>
 :root{color-scheme:light dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 body{font-family:system-ui,sans-serif;max-width:860px;margin:0 auto;padding:12px;line-height:1.5}
@@ -28,7 +28,7 @@ button{font:inherit;margin:4px 4px 4px 0}
 </section>
 
 <h3>2. Built-in (cannot be removed)</h3>
-<pre class="lock">Symbols: ∀ ∃ ∧ ∨ ¬ → ↔ ∈ = ≠  (ASCII: forall exists & | ~ -> <-> in !=), functions f(a, b). Arithmetic: add(a,b), sub(a,b), mul(a,b), div(a,b), pow(a,b), neg(a).
+<pre class="lock">Symbols: ∀ ∃ ∧ ∨ ¬ → ↔ ∈ = ≠  (ASCII: forall exists & | ~ -> <-> in !=); functions use f(a, b). PA arithmetic: add(a,b), mul(a,b).
 Inference rules (digits):
 0: Reflexivity   starts with x = x
 1: Symmetry      A = B -> B = A (also for ↔)
@@ -65,10 +65,6 @@ const PA = {...LP}, REL = ['=','≠','∈'];
 const MAP = {'->':'→','<->':'↔','&':'∧','|':'∨','~':'¬','!=':'≠',forall:'∀',exists:'∃','in':'∈'};
 const mk = (h, a) => ({h, a: a || []});
 const isTermVar = t => t.a.length === 0 && /^[a-z]\d*$/.test(t.h);
-const isUpper = name => /^[A-Z][A-Za-z0-9_']*$/.test(name);
-
-let freshId = 0;
-const freshVar = base => `${base.replace(/\d+$/, '') || 'v'}_${++freshId}`;
 
 function tokenize(s){
   const re = /<->|->|!=|[∀∃∧∨¬→↔∈≠=Α-Ωα-ω&|~]|[A-Za-z0-9_']+|[(),]/g;
@@ -79,7 +75,6 @@ function tokenize(s){
 function parse(s){
   const tk = tokenize(s); let i = 0;
   const pk = () => tk[i];
-  function expr(p){ return prim(); }
   function prim(){
     const t = tk[i++];
     if (t === undefined) throw new Error('Missing expression in: ' + s);
@@ -103,7 +98,7 @@ function parse(s){
     if (t === '¬'){ i++; return mk('¬', [un()]); }
     if (t === '∀' || t === '∃'){ i++; const v = tk[i++]; return mk(t + v, [fm(1)]); }
     const sv = i;
-    try { const a = expr(1); if (REL.includes(pk())){ const r = tk[i++]; return mk(r, [a, expr(1)]); } return a; }
+    try { const a = prim(); if (REL.includes(pk())){ const r = tk[i++]; return mk(r, [a, prim()]); } return a; }
     catch (e){ i = sv; if (pk() === '('){ i++; const f = fm(1); if (pk() !== ')') throw new Error('Missing ) in: ' + s); i++; return f; } throw e; }
   }
   const f = fm(1);
