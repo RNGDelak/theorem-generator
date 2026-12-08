@@ -21,10 +21,10 @@ button{font:inherit;margin:4px 4px 4px 0}
 <section>
   <h3>1. About this project</h3>
   <p>This is a theorem generator: a recreational tool for experimenting with theorem generation.</p>
-  <p>Axioms can be expressed using finitary logic, although some topics—such as graph-theoretic ideas—may not be fully portable between formal systems.</p>
-  <p>The intended numbering provides a surjection from the natural numbers onto most true statements in the given system; an injection is not always guaranteed.</p>
+  <p>Axioms must be expressible using finitary logic, and High-Order Logic. This mean you can use any abitarily order logic as you like, as i implemented <a href="https://en.wikipedia.org/wiki/Simply_typed_lambda_calculus" target="_blank" rel="noopener noreferrer">Simply typed lambda calculus</a> (Church Type Theory), which uses ω-th order logic. Even though it quite inconvenient without lambda and types, it expressible.</p>
+  <p>The intended numbering provides a surjection from the natural numbers onto <b>most true statements</b> in the given system; an injection is not always guaranteed.</p>
   <p>As <a href="https://en.wikipedia.org/wiki/G%C3%B6del's_incompleteness_theorems#First_incompleteness_theorem" target="_blank" rel="noopener noreferrer">Kurt Gödel's first incompleteness theorem</a> tells us, a consistent, effectively axiomatized system capable of expressing Peano Arithmetic is incomplete: there are statements that are true in its intended interpretation but unprovable within the system.</p>
-  <p>This project is intended for recreational experimentation, not as a serious or certified mathematical proof system.</p>
+  <p>This project is intended for recreational purpose, not as a serious mathematical project. (even though you can brute-force it to find proofs)</p>
 </section>
 
 <h3>2. Built-in (cannot be removed)</h3>
