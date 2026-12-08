@@ -5,4 +5,4 @@ Surjection from natural numbers to most of true statement* in your system is gua
 
 this serve as a recreational tool rather than a serious math project. keep that in mind.
 
-* : according to Godel first incompleteness theorem, if a axiom system able to encode Peano Arithmetic inside it, then it incomplete. thus some statement are true in that system, yet unprovable.
+* : according to Godel first incompleteness theorem, if an axiom system able to encode Peano Arithmetic inside it, then it incomplete. thus some statement are true in that system, yet unprovable.
