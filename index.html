@@ -18,7 +18,16 @@ button{font:inherit;margin:4px 4px 4px 0}
 <body>
 <h2>Theorem Generator from Axioms</h2>
 
-<h3>1. Built-in (cannot be removed)</h3>
+<section>
+  <h3>1. About this project</h3>
+  <p>This is a theorem generator: a recreational tool for experimenting with theorem generation.</p>
+  <p>Axioms can be expressed using finitary logic, although some topics—such as graph-theoretic ideas—may not be fully portable between formal systems.</p>
+  <p>The intended numbering provides a surjection from the natural numbers onto most true statements in the given system; an injection is not always guaranteed.</p>
+  <p>As <a href="https://en.wikipedia.org/wiki/G%C3%B6del's_incompleteness_theorems" target="_blank" rel="noopener noreferrer">Kurt Gödel's first incompleteness theorem</a> tells us, a consistent, effectively axiomatized system capable of expressing Peano Arithmetic is incomplete: there are statements that are true in its intended interpretation but unprovable within the system.</p>
+  <p>This project is intended for recreational experimentation, not as a serious or certified mathematical proof system.</p>
+</section>
+
+<h3>2. Built-in (cannot be removed)</h3>
 <pre class="lock">Symbols: ∀ ∃ ∧ ∨ ¬ → ↔ ∈ = ≠  (ASCII: forall exists & | ~ -> <-> in !=), + - * / ^, functions f(a, b)
 Inference rules (digits):
 0: Reflexivity   starts with x = x
@@ -31,16 +40,18 @@ Your axioms act on the current theorem according to their form:
 - P → Q            : modus ponens; if theorem matches P, becomes Q
 - other formula    : if theorem is A → B and matches A, becomes B; otherwise conjoin: theorem ∧ axiom</pre>
 
-<h3>2. Your axioms</h3>
+<h3>3. Your axioms</h3>
 <p>One axiom per line. Lines starting with # are ignored. Leading ∀ quantifiers are stripped (free variables act as schematic variables). Lowercase variables (x, y...) match terms. Schematic predicates/relations are P Q R F G H (add more with a line like <code>@schematic T U</code>); a schematic F(y, z) is matched by abstracting over the bound variables y, z. Every step is re-checked: a substitution is used only if it reproduces the theorem exactly (up to renaming of bound variables).</p>
 <div>Load preset: <span id="presets"></span></div>
 <textarea id="ax" rows="9">∀x x + 0 = x
 ∀x ∀y x + S(y) = S(x + y)</textarea>
 <div id="list"></div>
 
-<h3>3. Enter number n</h3>
+<h3>4. Enter number n</h3>
 <input id="n" value="1234" inputmode="numeric">
 <button id="go">Derive nth theorem</button>
+<button id="minus" type="button" aria-label="Decrease theorem number">−1</button>
+<button id="plus" type="button" aria-label="Increase theorem number">+1</button>
 <div>List from <input id="from" value="0" style="width:5em"> to <input id="to" value="30" style="width:5em">
 <button id="rng">List range</button></div>
 
@@ -350,9 +361,11 @@ function run(){
   if (!/^\d+$/.test(s)){ out.textContent = 'Please enter a non-negative integer.'; return; }
   const r = derive(BigInt(s), ax);
   const pre = document.createElement('pre');
-  pre.textContent = 'n = ' + s + ' → base ' + r.N + ': [' + r.digits.join(', ') + ']\n\n' +
+  const theorem = 'THEOREM #' + s + ':  ' + str(r.th);
+  pre.textContent = theorem + '\n\n' +
+    'n = ' + s + ' → base ' + r.N + ': [' + r.digits.join(', ') + ']\n\n' +
     r.steps.map(([d, note, th], i) => (i + 1) + '. digit ' + d + ' | ' + note + '\n     ⊢ ' + str(th)).join('\n') +
-    '\n\nTHEOREM #' + s + ':  ' + str(r.th);
+    '\n\n' + theorem;
   out.appendChild(pre);
 }
 
@@ -412,7 +425,20 @@ for (const name in PRESETS){
   b.onclick = () => { $('ax').value = PRESETS[name].join('\n'); run(); };
   $('presets').appendChild(b);
 }
-$('go').onclick = run; $('rng').onclick = range; $('ax').oninput = showList;
+$('go').onclick = run;
+$('minus').onclick = () => {
+  const field = $('n');
+  const value = /^\d+$/.test(field.value.trim()) ? BigInt(field.value.trim()) : 0n;
+  field.value = (value > 0n ? value - 1n : 0n).toString();
+  run();
+};
+$('plus').onclick = () => {
+  const field = $('n');
+  const value = /^\d+$/.test(field.value.trim()) ? BigInt(field.value.trim()) : 0n;
+  field.value = (value + 1n).toString();
+  run();
+};
+$('rng').onclick = range; $('ax').oninput = showList;
 showList(); run();
 </script>
 </body>
