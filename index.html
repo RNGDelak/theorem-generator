@@ -390,8 +390,16 @@ const INF = '∃w ((∃e ((¬∃t t ∈ e) ∧ e ∈ w)) ∧ ∀x (x ∈ w → �
 const REPL = '∀x ((∀y (y ∈ x → ∃z (F(y, z) ∧ ∀v (F(y, v) → v = z)))) → ∃u ∀z (z ∈ u ↔ ∃y (y ∈ x ∧ F(y, z))))';
 const AC = '∀x (((∀y (y ∈ x → ∃t t ∈ y)) ∧ ∀y ∀z ((y ∈ x ∧ z ∈ x ∧ y ≠ z) → ¬∃t (t ∈ y ∧ t ∈ z))) → ∃c ∀y (y ∈ x → ∃t (t ∈ y ∧ t ∈ c ∧ ∀s ((s ∈ y ∧ s ∈ c) → s = t))))';
 const PRESETS = {
-  'Church': [
-    '# Church type theory, no lambda. ty(x, n) = "x has type level n" (0 = individuals, S(n) = predicates over level n).',
+  'PA': ['# PA: language 0, S, +, *; P is a schematic predicate',
+    '∀x ¬(S(x) = 0)', '∀x ∀y (S(x) = S(y) → x = y)', '∀x x + 0 = x', '∀x ∀y x + S(y) = S(x + y)',
+    '∀x x * 0 = 0', '∀x ∀y x * S(y) = x * y + x', '(P(0) ∧ ∀x (P(x) → P(S(x)))) → ∀x P(x)'],
+  'ZF': ['# ZF: only ∈ and =; P, F are schematic', EXT, FND, PAIR, UNI, POW, SEP, REPL, INF],
+  'ZFC': ['# ZFC = ZF + Axiom of Choice (last line)', EXT, FND, PAIR, UNI, POW, SEP, REPL, INF, AC],
+  'KP': ['# KP: Δ0-separation and Δ0-collection using schematic P, F', EXT, FND, PAIR, UNI, SEP,
+    '∀x ((∀y (y ∈ x → ∃z F(y, z))) → ∃u ∀y (y ∈ x → ∃z (z ∈ u ∧ F(y, z))))'],
+  'Z_ω': ['# Z_ω: Zermelo set theory with Infinity', EXT, FND, PAIR, UNI, POW, SEP, INF],
+    'Church': [
+    '# Church type theory, this implementation not use any lambda or passing types term, instead it purely functiom and predicates. ty(x, n) = "x has type level n" (0 = individuals, S(n) = predicates over level n).',
     '# x ∈ P means P(x). Lowercase ty/lvl/suc are ordinary function symbols; only F is schematic.',
     '# Levels are the naturals, so one axiom covers every order (the "arbitrarily infinite order").',
     'lvl(0)',
@@ -408,15 +416,7 @@ const PRESETS = {
     '# Infinity of individuals (Dedekind): an injective suc that misses some e',
     '∃e (ty(e, 0) ∧ ∀x (ty(x, 0) → (ty(suc(x), 0) ∧ suc(x) ≠ e)))',
     '∀x ∀y (suc(x) = suc(y) → x = y)'
-  ],
-  'PA': ['# PA: language 0, S, +, *; P is a schematic predicate',
-    '∀x ¬(S(x) = 0)', '∀x ∀y (S(x) = S(y) → x = y)', '∀x x + 0 = x', '∀x ∀y x + S(y) = S(x + y)',
-    '∀x x * 0 = 0', '∀x ∀y x * S(y) = x * y + x', '(P(0) ∧ ∀x (P(x) → P(S(x)))) → ∀x P(x)'],
-  'ZF': ['# ZF: only ∈ and =; P, F are schematic', EXT, FND, PAIR, UNI, POW, SEP, REPL, INF],
-  'ZFC': ['# ZFC = ZF + Axiom of Choice (last line)', EXT, FND, PAIR, UNI, POW, SEP, REPL, INF, AC],
-  'KP': ['# KP: Δ0-separation and Δ0-collection using schematic P, F', EXT, FND, PAIR, UNI, SEP,
-    '∀x ((∀y (y ∈ x → ∃z F(y, z))) → ∃u ∀y (y ∈ x → ∃z (z ∈ u ∧ F(y, z))))'],
-  'Z_ω': ['# Z_ω: Zermelo set theory with Infinity', EXT, FND, PAIR, UNI, POW, SEP, INF]
+  ]
 };
 PRESETS['Church+AC'] = [...PRESETS['Church'],
   '# Axiom of choice at every level: ch picks a member of every nonempty level-S(n) predicate',
