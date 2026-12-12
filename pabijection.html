@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Gödel numbering for statements of Peano arithmetic</title>
+<meta name="claude:search" content="Gödel numbering tool: a bijection between all statements (formulas) of Peano arithmetic and the natural numbers. Enter a statement to get its number, or enter a number to get its statement. Uses big integers, plain text interface.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#fff;--fg:#111;--mut:#666;--bd:#aaa;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#161616;--fg:#eee;--mut:#999;--bd:#555}}
+:root[data-theme="dark"]{--bg:#161616;--fg:#eee;--mut:#999;--bd:#555}
+body{background:var(--bg);color:var(--fg);font-family:sans-serif;max-width:900px;margin:0 auto;padding:8px 12px}
+textarea,input,select,button{font-size:14px;background:var(--bg);color:var(--fg);border:1px solid var(--bd)}
+textarea{width:100%;box-sizing:border-box;font-family:monospace}
+.res{font-family:monospace;white-space:pre-wrap;word-break:break-all;border:1px solid var(--bd);padding:6px;min-height:1.4em}
+.err{color:#c33}
+.mut{color:var(--mut)}
+table{border-collapse:collapse;width:100%}
+td,th{border:1px solid var(--bd);padding:3px 6px;text-align:left;font-size:13px}
+td.c{font-family:monospace;word-break:break-all}
+details{margin:6px 0}
+</style>
+</head>
+<body>
+<h2>Gödel numbering: PA statements ↔ natural numbers</h2>
+<details>
+<summary>How the numbering works (click to expand)</summary>
+<p>The map is a <b>bijection</b> between the set of all formulas of PA and ℕ: every formula has exactly one number, and every natural number is the code of exactly one formula. So every theorem of PA also gets a unique number (the set of theorems is a subset of ℕ). The pairing function is Cantor's: ⟨a,b⟩ = (a+b)(a+b+1)/2 + b.</p>
+<p><b>Terms</b> (n = 4m + r): r=0: m=0 is the constant 0, m≥1 is the variable v<sub>m−1</sub>; r=1: S(t) where m = code of t; r=2: t+u where m = ⟨code t, code u⟩; r=3: t·u where m = ⟨code t, code u⟩.</p>
+<p><b>Formulas</b> (n = 4m + r): r=0: t = u where m = ⟨code t, code u⟩; r=1: ¬A where m = code A; r=2: A→B where m = ⟨code A, code B⟩; r=3: ∀v<sub>i</sub> A where m = ⟨i, code A⟩.</p>
+<p>Variables v<sub>0..5</sub> are written x, y, z, w, u, v; v<sub>6</sub>, v<sub>7</sub>... are written x1, x2... Only ¬, →, = and ∀ are primitive; ∧, ∨, ∃, ↔, ≠ are expanded (A∧B = ¬(A→¬B), A∨B = ¬A→B, ∃x A = ¬∀x¬A). Input syntax: ¬ (or ~, !), ∧ (&amp;), ∨ (|), → (-&gt;), ↔ (&lt;-&gt;), ∀x, ∃x (forall x, exists x), the operations + and · (or *), and numerals such as 3 mean S(S(S(0))). The body of ∀ or ∃ binds tightly: <code>∀x x = x → y = y</code> means (∀x x = x) → y = y; use parentheses to take a whole expression: <code>∀x (A → B)</code>.</p>
+<p>Note: the number of a statement grows very fast with nesting depth (the digit count roughly doubles with each level of nesting), so complex examples give very long numbers.</p>
+</details>
+
+<h3>Statement → number</h3>
+<textarea id="f" rows="3">∀x (x + 0 = x)</textarea>
+<p>
+<select id="ex"><option value="">Examples...</option>
+<option>0 + 0 = 0</option>
+<option>1 + 1 = 2</option>
+<option>∀x (x + 0 = x)</option>
+<option>∀x ¬(S(x) = 0)</option>
+<option>∃x (x · x = 4)</option>
+<option>∀x ∀y (x + y = y + x)</option>
+<option>¬∀x ∃y (x = y + y ∨ x = S(y + y))</option>
+</select>
+<button id="b1">Compute number</button></p>
+<div class="res" id="r1"></div>
+<div class="mut" id="i1"></div>
+
+<h3>Number → statement</h3>
+<textarea id="n" rows="3">0</textarea>
+<p><button id="b2">Decode</button> <button id="b3">Next number (+1)</button></p>
+<div class="res" id="r2"></div>
+
+<h3>Codes of the 6 Peano axioms (induction not included)</h3>
+<table id="ax"></table>
+
+<script>
+"use strict";
+// ---------- syntax tree ----------
+const Z = {k:'0'}, V = i => ({k:'v', i}), S = a => ({k:'S', a});
+const ADD = (a,b) => ({k:'+', a, b}), MUL = (a,b) => ({k:'*', a, b});
+const EQ = (a,b) => ({k:'=', a, b}), NOT = a => ({k:'~', a});
+const IMP = (a,b) => ({k:'>', a, b}), ALL = (i,a) => ({k:'A', i, a});
+
+// ---------- Cantor pairing ----------
+function isqrt(n){
+  if(n < 2n) return n;
+  let x = 1n << BigInt((n.toString(2).length + 1) >> 1);
+  for(;;){ const y = (x + n / x) >> 1n; if(y >= x) return x; x = y; }
+}
+const pair = (a,b) => (a+b)*(a+b+1n)/2n + b;
+function unpair(z){
+  const w = (isqrt(8n*z + 1n) - 1n) / 2n, b = z - w*(w+1n)/2n;
+  return [w - b, b];
+}
+
+// ---------- encoding / decoding ----------
+function encT(t){
+  switch(t.k){
+    case '0': return 0n;
+    case 'v': return 4n*(t.i+1n);
+    case 'S': return 4n*encT(t.a) + 1n;
+    case '+': return 4n*pair(encT(t.a), encT(t.b)) + 2n;
+    default:  return 4n*pair(encT(t.a), encT(t.b)) + 3n;
+  }
+}
+function decT(n){
+  const r = n & 3n, m = n >> 2n;
+  if(r === 0n) return m === 0n ? Z : V(m - 1n);
+  if(r === 1n) return S(decT(m));
+  const [a,b] = unpair(m);
+  return r === 2n ? ADD(decT(a), decT(b)) : MUL(decT(a), decT(b));
+}
+function encF(f){
+  switch(f.k){
+    case '=': return 4n*pair(encT(f.a), encT(f.b));
+    case '~': return 4n*encF(f.a) + 1n;
+    case '>': return 4n*pair(encF(f.a), encF(f.b)) + 2n;
+    default:  return 4n*pair(f.i, encF(f.a)) + 3n;
+  }
+}
+function decF(n){
+  const r = n & 3n, m = n >> 2n;
+  if(r === 1n) return NOT(decF(m));
+  const [a,b] = unpair(m);
+  if(r === 0n) return EQ(decT(a), decT(b));
+  if(r === 2n) return IMP(decF(a), decF(b));
+  return ALL(a, decF(b));
+}
+
+// ---------- printing ----------
+const VN = ['x','y','z','w','u','v'];
+const vname = i => i < 6n ? VN[Number(i)] : 'x' + (i-5n);
+function numeral(t){ let n = 0n; while(t.k === 'S'){ n++; t = t.a; } return t.k === '0' ? n : -1n; }
+function termStr(t){
+  switch(t.k){
+    case 'v': return vname(t.i);
+    case '0': return '0';
+    case 'S': { const n = numeral(t); return n >= 0n ? String(n) : 'S(' + termStr(t.a) + ')'; }
+    case '+': return '(' + termStr(t.a) + ' + ' + termStr(t.b) + ')';
+    default:  return '(' + termStr(t.a) + ' · ' + termStr(t.b) + ')';
+  }
+}
+function fmt(f, minP){
+  let s, p;
+  if(f.k === '=') return termStr(f.a) + ' = ' + termStr(f.b);
+  if(f.k === '~' && f.a.k === 'A' && f.a.a.k === '~'){
+    p = 4; s = '∃' + vname(f.a.i) + ' (' + fmt(f.a.a.a, 0) + ')';
+  } else if(f.k === '~' && f.a.k === '>' && f.a.b.k === '~'){
+    p = 3; s = fmt(f.a.a, 3) + ' ∧ ' + fmt(f.a.b.a, 4);
+  } else if(f.k === '>' && f.a.k === '~'){
+    p = 2; s = fmt(f.a.a, 3) + ' ∨ ' + fmt(f.b, 2);
+  } else if(f.k === '~'){
+    p = 4; s = '¬' + (f.a.k === '=' ? '(' + fmt(f.a, 0) + ')' : fmt(f.a, 4));
+  } else if(f.k === '>'){
+    p = 1; s = fmt(f.a, 2) + ' → ' + fmt(f.b, 1);
+  } else {
+    p = 4; s = '∀' + vname(f.i) + ' (' + fmt(f.a, 0) + ')';
+  }
+  return p < minP ? '(' + s + ')' : s;
+}
+
+// ---------- parsing ----------
+function tokenize(src){
+  const re = /\s*(\d+|<->|↔|->|→|!=|≠|forall|exists|[()=+*·¬~!∧&∨|∀∃]|[A-Za-z]\d*)/y;
+  const toks = []; let pos = 0;
+  while(pos < src.length){
+    if(/^\s*$/.test(src.slice(pos))) break;
+    re.lastIndex = pos;
+    const m = re.exec(src);
+    if(!m) throw new Error('Unexpected character at position ' + (pos+1) + ': "' + src.slice(pos).trim().charAt(0) + '"');
+    toks.push(m[1]); pos = re.lastIndex;
+  }
+  return toks;
+}
+function parse(src){
+  const tk = tokenize(src); let p = 0;
+  const peek = () => tk[p], next = () => tk[p++];
+  const eat = x => { if(tk[p] !== x) throw new Error('Expected "' + x + '" but found ' + (tk[p] === undefined ? 'end of input' : '"' + tk[p] + '"')); p++; };
+  const isVar = s => /^[xyzwuv]$/.test(s) || /^x[1-9]\d*$/.test(s);
+  const varIdx = s => s.length === 1 ? BigInt(VN.indexOf(s)) : 5n + BigInt(s.slice(1));
+  function tAtom(){
+    const s = next();
+    if(s === undefined) throw new Error('Missing term');
+    if(/^\d+$/.test(s)){ const n = BigInt(s); if(n > 3000n) throw new Error('Numeral too large'); let t = Z; for(let i = 0n; i < n; i++) t = S(t); return t; }
+    if(s === 'S'){ eat('('); const t = tExpr(); eat(')'); return S(t); }
+    if(s === '('){ const t = tExpr(); eat(')'); return t; }
+    if(isVar(s)) return V(varIdx(s));
+    throw new Error('Invalid term: "' + s + '"');
+  }
+  function tMul(){ let t = tAtom(); while(peek() === '*' || peek() === '·'){ next(); t = MUL(t, tAtom()); } return t; }
+  function tExpr(){ let t = tMul(); while(peek() === '+'){ next(); t = ADD(t, tMul()); } return t; }
+  function atom(){
+    const save = p;
+    try {
+      const a = tExpr(); const op = peek();
+      if(op === '=' || op === '!=' || op === '≠'){ next(); const b = tExpr(); return op === '=' ? EQ(a,b) : NOT(EQ(a,b)); }
+      throw new Error('Expected "=" after term');
+    } catch(e){
+      p = save;
+      if(peek() === '('){ next(); const f = iff(); eat(')'); return f; }
+      throw e;
+    }
+  }
+  function unary(){
+    const s = peek();
+    if(s === '¬' || s === '~' || s === '!'){ next(); return NOT(unary()); }
+    if(s === '∀' || s === 'forall' || s === '∃' || s === 'exists'){
+      next(); const v = next();
+      if(v === undefined || !isVar(v)) throw new Error('Expected a variable name after the quantifier');
+      const i = varIdx(v), body = unary();
+      return (s === '∀' || s === 'forall') ? ALL(i, body) : NOT(ALL(i, NOT(body)));
+    }
+    return atom();
+  }
+  function and(){ let f = unary(); while(peek() === '∧' || peek() === '&'){ next(); const g = unary(); f = NOT(IMP(f, NOT(g))); } return f; }
+  function or(){ const f = and(); if(peek() === '∨' || peek() === '|'){ next(); return IMP(NOT(f), or()); } return f; }
+  function imp(){ const f = or(); if(peek() === '→' || peek() === '->'){ next(); return IMP(f, imp()); } return f; }
+  function iff(){
+    let f = imp();
+    while(peek() === '↔' || peek() === '<->'){ next(); const g = imp(); f = NOT(IMP(IMP(f, g), NOT(IMP(g, f)))); }
+    return f;
+  }
+  const f = iff();
+  if(p < tk.length) throw new Error('Unexpected extra symbol: "' + tk[p] + '"');
+  return f;
+}
+
+// ---------- interface ----------
+const $ = id => document.getElementById(id);
+function info(n){ return n.toString().length + ' digits'; }
+function doEnc(){
+  const r = $('r1'), i = $('i1'); r.className = 'res'; i.textContent = '';
+  try {
+    const f = parse($('f').value);
+    const n = encF(f);
+    r.textContent = n.toString();
+    i.textContent = 'Read as: ' + fmt(f, 0) + ' | ' + info(n);
+    if(decF(n) && fmt(decF(n), 0) !== fmt(f, 0)) i.textContent += ' (warning: decoding does not match)';
+  } catch(e){ r.className = 'res err'; r.textContent = e.message; }
+}
+function doDec(){
+  const r = $('r2'); r.className = 'res';
+  const s = $('n').value.trim();
+  if(!/^\d+$/.test(s)){ r.className = 'res err'; r.textContent = 'Please enter a natural number (digits only).'; return; }
+  try {
+    const n = BigInt(s);
+    r.textContent = fmt(decF(n), 0);
+  } catch(e){ r.className = 'res err'; r.textContent = 'Error: ' + e.message; }
+}
+$('b1').onclick = doEnc; $('b2').onclick = doDec;
+$('b3').onclick = () => { const s = $('n').value.trim(); if(/^\d+$/.test(s)){ $('n').value = (BigInt(s) + 1n).toString(); doDec(); } else doDec(); };
+$('ex').onchange = function(){ if(this.value){ $('f').value = this.value; this.selectedIndex = 0; doEnc(); } };
+
+const AX = ['¬(S(x) = 0)', 'S(x) = S(y) → x = y', 'x + 0 = x', 'x + S(y) = S(x + y)', 'x · 0 = 0', 'x · S(y) = x · y + x'];
+const tb = $('ax');
+tb.innerHTML = '<tr><th>Axiom</th><th>Gödel code</th></tr>';
+AX.forEach((a, k) => {
+  const n = encF(parse(a)).toString();
+  const tr = document.createElement('tr'), c1 = document.createElement('td'), c2 = document.createElement('td');
+  c1.textContent = 'PA' + (k+1) + ': ' + a;
+  c2.className = 'c'; c2.textContent = n;
+  tr.appendChild(c1); tr.appendChild(c2); tb.appendChild(tr);
+});
+doEnc(); doDec();
+</script>
+</body>
+</html>
