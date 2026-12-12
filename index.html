@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Theorem Generator from Axioms</title>
-<meta name="claude:search" content="Interactive generator of theorems from a user-supplied axiom list. A natural number is read in base N as a sequence of inference steps (reflexivity, symmetry, cancellation, Leibniz rewriting, modus ponens). Presets include PA, Z_ω, ZF, ZFC with the axiom of choice, KP and Church type theory with and without choice.">
+<meta name="claude:search" content="Interactive generator of theorems from a user-supplied axiom list. A natural number is read in bijective base N as a program for a proof stack machine (complete first-order calculus with equality: modus ponens, generalisation, instantiation, quantifier and equality axioms). Presets include PA, Z_ω, ZF, ZFC, KP and Church type theory.">
 <style>
 :root{color-scheme:light dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 body{font-family:system-ui,sans-serif;max-width:860px;margin:0 auto;padding:12px;line-height:1.5}
@@ -21,46 +21,47 @@ button{font:inherit;margin:4px 4px 4px 0}
 <section>
   <h3>1. About this project</h3>
   <p>This is a theorem generator: a recreational tool for experimenting with theorem generation.</p>
-  <p>Axioms must be expressible using finitary logic, and High-Order Logic. This mean you can use any abitarily order logic as you like, as i implemented <a href="https://en.wikipedia.org/wiki/Simply_typed_lambda_calculus" target="_blank" rel="noopener noreferrer">Simply typed lambda calculus</a> (Church Type Theory), which uses ω-th order logic. Even though it quite inconvenient without lambda and types, it expressible.</p>
-  <p>The intended numbering provides a surjection from the natural numbers onto <b>most true statements</b> in the given system; an injection is not always guaranteed.</p>
-  <p>As <a href="https://en.wikipedia.org/wiki/G%C3%B6del's_incompleteness_theorems#First_incompleteness_theorem" target="_blank" rel="noopener noreferrer">Kurt Gödel's first incompleteness theorem</a> tells us, a consistent, effectively axiomatized system capable of expressing Peano Arithmetic is incomplete: there are statements that are true in its intended interpretation but unprovable within the system.</p>
-  <p>This project is intended for recreational purpose, not as a serious mathematical project. (even though you can brute-force it to find proofs)</p>
-  <p>P/s: As you might realize, the notation a + b in Peano Arithmeic., can be replaced with add(a , b), and so on. Even the logical conjunction A ∧ B can be normalized into and(A , B). Then you will realises that everything can be normalized into functions, and thats it, it is literally Simply typed lambda calculus. Even though, i decided to kept the classic notation, since not everyone know how to use type theory.</p>
+  <p>Axioms must be expressible in first-order or higher-order logic. Higher order is available through schematic predicates and through <a href="https://en.wikipedia.org/wiki/Simply_typed_lambda_calculus" target="_blank" rel="noopener noreferrer">Simply typed lambda calculus</a>-style encodings (see the Church preset).</p>
+  <p>The number n is written in <b>bijective base N</b>, so every natural number is exactly one finite program and every finite program is exactly one number (n = 0 is the empty program). A program is run on a stack machine whose instructions build terms and formulas (reverse Polish notation) and apply the rules of a <b>complete</b> Hilbert-style calculus for first-order logic with equality. Instructions that do not fit the current stack do nothing, so every n is meaningful. Different programs may prove the same theorem.</p>
+  <p>The calculus is complete for logic, but as <a href="https://en.wikipedia.org/wiki/G%C3%B6del's_incompleteness_theorems#First_incompleteness_theorem" target="_blank" rel="noopener noreferrer">Gödel's first incompleteness theorem</a> says, a consistent, effectively axiomatized system that expresses Peano Arithmetic cannot prove every true statement; what is generated is exactly what the axioms prove.</p>
+  <p>Nothing is guessed or searched: there is no brute force, the program you decode <i>is</i> the proof. The page can also go the other way (section 4): write a proof as a program and get its number.</p>
 </section>
 
-<h3>2. Built-in (cannot be removed)</h3>
-<pre class="lock">Symbols: ∀ ∃ ∧ ∨ ¬ → ↔ ∈ = ≠  (ASCII: forall exists & | ~ -> <-> in !=), + - * / ^, functions f(a, b)
-Inference rules (digits):
-0: Reflexivity   starts with x = x
-1: Symmetry      A = B ⇒ B = A (also for ↔)
-2: Cancellation  f(…a…) = f(…b…) ⇒ a = b, only when the other arguments are identical AND one of your axioms
-                 states injectivity in that argument (e.g. S(x) = S(y) → x = y, or x + z = y + z → x = y)
-Your axioms act on the current theorem according to their form:
-- = or ↔ top-level : Leibniz (substitute at first matching position, direction → then ←; capture-free,
-                      variables not fixed by the match become fresh)
-- P → Q            : modus ponens; if theorem matches P, becomes Q
-- other formula    : if theorem is A → B and matches A, becomes B; otherwise conjoin: theorem ∧ axiom</pre>
+<h3>2. The calculus (built-in, cannot be removed)</h3>
+<pre class="lock">Items on the stack: term, formula, or theorem (⊢). A theorem with free variables means its universal closure.
+Everything is derived from a few primitives, nothing is special-cased per axiom system:
+ • syntax        variables, NEWVAR (endless supply), your symbols, ¬ ∧ ∨ → ↔ ∀ ∃ = ≠ (∈ ∉)
+ • propositional  L1…L12 (axiom schemas, instantiated by formulas on the stack), MP
+ • quantifiers   FA (∀x φ → φ[t/x]), QD, GEN (generalisation), QEX (∃ defined from ∀)
+ • equality      EQR (t = t), EQL (Leibniz: t = s → (φ[t/x] → φ[s/x]))
+ • your axioms   AX1, AX2, … ; SUBP_X instantiates a schematic predicate with a formula
+ • derived, only to shorten proofs:  ELIM (drop a ∀), SUB (replace a variable by a term, i.e. close an open
+   statement), SYM, RW (rewrite with a proved equation)
+Argument order: arguments are pushed first, the instruction pops them (e.g. [⊢φ, x, t] SUB → ⊢ φ[t/x]).</pre>
+<p>Instruction list for the current axioms:</p>
+<div id="list"></div>
 
 <h3>3. Your axioms</h3>
-<p>One axiom per line. Lines starting with # are ignored. Leading ∀ quantifiers are stripped (free variables act as schematic variables). Lowercase variables (x, y...) match terms. Schematic predicates/relations are P Q R F G H (add more with a line like <code>@schematic T U</code>); a schematic F(y, z) is matched by abstracting over the bound variables y, z. Every step is re-checked: a substitution is used only if it reproduces the theorem exactly (up to renaming of bound variables).</p>
+<p>One axiom per line. Lines starting with # are ignored. Leading ∀ quantifiers are stripped (the free variables stay and mean "for all"). Schematic predicates/relations are P Q R F G H (add more with a line like <code>@schematic T U</code>); instantiate one with <code>SUBP_P</code>: push the parameter variables, then the formula, e.g. <code>AX7 y … SUBP_P</code> for P(y) := φ(y).</p>
 <div>Load preset: <span id="presets"></span></div>
 <textarea id="ax" rows="9">∀x x + 0 = x
 ∀x ∀y x + S(y) = S(x + y)</textarea>
-<div id="list"></div>
 
-<h3>4. Enter number n</h3>
+<h3>4. Enter number n, or a proof program</h3>
 <input id="n" value="1234" inputmode="numeric">
 <button id="go">Derive nth theorem</button>
 <button id="minus" type="button" aria-label="Decrease theorem number">−1</button>
 <button id="plus" type="button" aria-label="Increase theorem number">+1</button>
 <div>List from <input id="from" value="0" style="width:5em"> to <input id="to" value="30" style="width:5em">
 <button id="rng">List range</button></div>
+<p>Program (instruction names separated by spaces) → its number:</p>
+<textarea id="prog" rows="2" placeholder="e.g. (PA preset)  AX4 x 0 S SUB y 0 SUB AX3 x 0 S SUB RW"></textarea>
+<button id="enc">Program → n and run</button>
 
 <h3>Output</h3>
 <div id="out"></div>
 
 <script>
-const BUILTIN = ['Reflexivity', 'Symmetry', 'Cancellation'];
 const TP = {'+':1,'-':1,'*':2,'/':2,'^':3}, LP = {'↔':1,'→':2,'∨':3,'∧':4}, RIGHT = {'^':1,'→':1};
 const PA = {...LP,'+':11,'-':11,'*':12,'/':12,'^':13}, REL = ['=','≠','∈','∉'];
 const MAP = {'->':'→','<->':'↔','&':'∧','|':'∨','~':'¬','!=':'≠',forall:'∀',exists:'∃','in':'∈'};
@@ -195,189 +196,230 @@ function inst(t, s){
   return mk(t.h, t.a.map(x => inst(x, s)));
 }
 
-const lookup = (m, side, x) => { for (let i = m.length - 1; i >= 0; i--) if (m[i][side] === x) return i; return -1; };
+// ================= Proof calculus (stack machine) =================
+// A program is a base-N numeral (bijective); every digit is an instruction. Instructions that
+// cannot run on the current stack are no-ops, so EVERY number is a valid program.
+// Stack items: {k:'t', n} term | {k:'f', n} formula | {k:'p', n} proved theorem.
+// A theorem with free variables stands for its universal closure.
+const LOGICH = new Set(['¬','∧','∨','→','↔']);
+const LSCH = [
+  'A → (B → A)',
+  '(A → (B → C)) → ((A → B) → (A → C))',
+  '(¬B → ¬A) → ((¬B → A) → B)',
+  'A ∧ B → A', 'A ∧ B → B', 'A → (B → A ∧ B)',
+  'A → A ∨ B', 'B → A ∨ B', '(A → C) → ((B → C) → (A ∨ B → C))',
+  '(A ↔ B) → (A → B)', '(A ↔ B) → (B → A)', '(A → B) → ((B → A) → (A ↔ B))'
+];
+const DEF_NE = ['DEF≠', 'a ≠ b ↔ ¬(a = b)'], DEF_NI = ['DEF∉', 'a ∉ b ↔ ¬(a ∈ b)'];
+const P_ = n => ({k:'p', n}), F_ = n => ({k:'f', n}), T_ = n => ({k:'t', n});
+const fits = (it, k) => it.k === k;
 
-// Proposes a substitution. m pairs pattern-bound variables with target-bound variables.
-function match(p, t, s, ho, m, pend){
-  if (isB(p)) return isB(t) && p.h[0] === t.h[0] && match(p.a[0], t.a[0], s, ho, [...m, [bn(p), bn(t)]], pend);
-  if (p.a.length === 0){
-    const i = lookup(m, 0, p.h);
-    if (i >= 0) return t.a.length === 0 && lookup(m, 1, t.h) === i;
-    if (isTermVar(p) || ho.has(p.h)){
-      const fv = freeVars(t);
-      if (m.some(e => fv.has(e[1]))) return false;            // would escape a binder inside the pattern
-      if (Object.hasOwn(s, p.h)) return s[p.h].params.length === 0 && aeq(s[p.h].body, t);
-      s[p.h] = {params: [], body: t}; return true;
-    }
-    return t.a.length === 0 && t.h === p.h && lookup(m, 1, t.h) < 0;
+function mkop(name, doc, kinds, f){
+  return {name, doc, fn: (st, ctx) => {
+    const n = kinds.length; if (st.length < n) return null;
+    const args = st.slice(st.length - n);
+    if (!args.every((it, i) => fits(it, kinds[i]))) return null;
+    const r = f(...args.map(i => i.n), ctx);
+    return r ? st.slice(0, st.length - n).concat(r) : null;
+  }};
+}
+
+function replaceFirst(t, a, b){
+  if (aeq(t, a)) return b;
+  if (isB(t)){
+    const v = bn(t);
+    if (freeVars(a).has(v) || freeVars(b).has(v)) return null;   // would capture
+    const r = replaceFirst(t.a[0], a, b); return r ? mk(t.h, [r]) : null;
   }
-  if (ho.has(p.h)){
-    if (Object.hasOwn(s, p.h)) return true;                    // confirmed by the final check
-    const idx = p.a.map(x => x.a.length === 0 ? lookup(m, 0, x.h) : -1);
-    if (idx.every(i => i >= 0) && new Set(idx).size === idx.length){
-      const params = idx.map(i => m[i][1]);
-      for (const y of freeVars(t)) if (lookup(m, 1, y) >= 0 && !params.includes(y)) return false;
-      s[p.h] = {params, body: t}; return true;
-    }
-    pend.push(p); return true;                                 // non-variable arguments, e.g. P(0): decided by the final check
-  }
-  if (isB(t)) return false;
-  return p.h === t.h && p.a.length === t.a.length && p.a.every((x, j) => match(x, t.a[j], s, ho, m, pend));
-}
-
-// The matcher only proposes. A substitution is accepted only if instantiating the
-// pattern reproduces the target exactly (up to alpha-equivalence).
-function matchTop(pat, t, ho){
-  const s = {}, pend = [];
-  if (!match(pat, t, s, ho, [], pend) || pend.some(p => !Object.hasOwn(s, p.h))) return null;
-  try { return aeq(inst(pat, s), t) ? s : null; } catch (e){ return null; }
-}
-
-// Instantiate a conclusion. Variables not fixed by the match get fresh names (never captured).
-function concl(R, s, ho, th){
-  const s2 = {...s}, avoid = new Set([...names(th), ...names(R)]);
-  for (const x of syms(R)) if (ho.has(x) && !Object.hasOwn(s, x)) return null;
-  for (const x of freeVars(R)) if (isTermVar(mk(x)) && !Object.hasOwn(s2, x)){ const nv = fresh(x, avoid); avoid.add(nv); s2[x] = {params: [], body: mk(nv)}; }
-  try { return inst(R, s2); } catch (e){ return null; }
-}
-
-// Leibniz: replace at the first matching position (outside-in, right-to-left).
-function rewrite(t, L, R, ho, th){
-  const s = matchTop(L, t, ho);
-  if (s){ const r = concl(R, s, ho, th); if (r && !aeq(r, t)) return r; }
-  for (let j = t.a.length - 1; j >= 0; j--){
-    const r = rewrite(t.a[j], L, R, ho, th);
-    if (r){ const a = t.a.slice(); a[j] = r; return mk(t.h, a); }
+  for (let j = 0; j < t.a.length; j++){
+    const r = replaceFirst(t.a[j], a, b);
+    if (r){ const c = t.a.slice(); c[j] = r; return mk(t.h, c); }
   }
   return null;
 }
 
-function applyAxiom(th, ax){
-  const f = ax.f, ho = ax.ho;
-  if (ax.k === 'eq'){
-    for (const [how, pat, rep] of [['direction →', f.a[0], f.a[1]], ['direction ←', f.a[1], f.a[0]]]){
-      if (isTermVar(pat) || ho.has(pat.h)) continue;
-      const r = rewrite(th, pat, rep, ho, th);
-      if (r) return {th: r, how: 'Leibniz, ' + how};
+function arityOf(t, X){
+  let r = -1;
+  (function w(n){ if (r >= 0) return; if (isB(n)){ if (bn(n) !== X) w(n.a[0]); return; } if (n.h === X){ r = n.a.length; return; } n.a.forEach(w); })(t);
+  return r;
+}
+
+function subpOp(X, isVar){
+  return {name: 'SUBP_' + X, doc: 'instantiate schematic ' + X + ' in the theorem below: stack = [⊢…, y1…yk, φ]; X(y1…yk) := φ', fn: st => {
+    const L = st.length; if (L < 2 || st[L-1].k === 'p') return null;
+    const body = st[L-1].n;
+    for (let k = 0; k <= L - 2; k++){
+      const T = st[L-2-k];
+      if (T.k === 'p' && arityOf(T.n, X) === k){
+        const ps = st.slice(L-1-k, L-1).map(p => p.n);
+        if (st.slice(L-1-k, L-1).every(p => p.k === 't') && ps.every(isVar) && new Set(ps.map(p => p.h)).size === k){
+          try { return st.slice(0, L-2-k).concat([P_(inst(T.n, {[X]: {params: ps.map(p => p.h), body}}))]); } catch (e){ return null; }
+        }
+      }
+      if (T.k !== 't') break;
     }
     return null;
-  }
-  if (ax.k === 'imp'){
-    const A = f.a[0];
-    if (isTermVar(A) || (A.a.length === 0 && ho.has(A.h))) return null;
-    const s = matchTop(A, th, ho);
-    const r = s && concl(f.a[1], s, ho, th);
-    return r ? {th: r, how: 'Modus ponens'} : null;
-  }
-  if (th.h === '→' && matchTop(f, th.a[0], ho)) return {th: th.a[1], how: 'Modus ponens'};
-  return {th: mk('∧', [th, f]), how: 'Conjoin ∧'};
+  }};
 }
 
-// An axiom licenses cancellation of argument j of f when it has the shape
-// f(.., s_j, ..) = f(.., t_j, ..) → s_j = t_j, every argument a variable (or a shared variable pair),
-// all argument variables distinct. Instantiating the shared positions then gives exactly the rule.
-function injInfo(f, ho){
-  if (f.h !== '→' || f.a[0].h !== '=' || f.a[1].h !== '=') return null;
-  const [L, R] = f.a[0].a, [u, v] = f.a[1].a;
-  if (L.h !== R.h || L.a.length !== R.a.length || !L.a.length || ho.has(L.h) || isB(L)) return null;
-  const seen = new Set(); let j = -1;
-  for (let i = 0; i < L.a.length; i++){
-    const x = L.a[i], y = R.a[i];
-    if (!isTermVar(x) || !isTermVar(y)) return null;
-    for (const w of new Set([x.h, y.h])){ if (seen.has(w)) return null; seen.add(w); }
-    if (x.h !== y.h && aeq(u, x) && aeq(v, y)){ if (j >= 0) return null; j = i; }
+function collectSig(axioms, sch){
+  const sig = new Map(); let hasIn = false;
+  const note = (h, ar, pred) => { const o = sig.get(h); if (!o) sig.set(h, {ar, pred}); else if (pred) o.pred = true; };
+  const w = (n, isF, bound) => {
+    if (isB(n)){ w(n.a[0], true, new Set([...bound, bn(n)])); return; }
+    const h = n.h;
+    if (LOGICH.has(h)){ n.a.forEach(x => w(x, true, bound)); return; }
+    if (REL.includes(h)){ if (h === '∈' || h === '∉') hasIn = true; n.a.forEach(x => w(x, false, bound)); return; }
+    n.a.forEach(x => w(x, false, bound));
+    if (bound.has(h) || sch.has(h) || isTermVar(n)) return;
+    note(h, n.a.length, isF);
+  };
+  axioms.forEach(a => w(a.f, true, new Set()));
+  return {sig, hasIn};
+}
+
+function buildOps(axioms, sig, hasIn, hoAll){
+  const isVar = n => n.a.length === 0 && !sig.has(n.h);
+  const ops = [], add = (...a) => ops.push(mkop(...a));
+  const top = st => st[st.length - 1];
+  ops.push({name:'DUP',  doc:'duplicate the top item', fn: st => st.length ? st.concat([top(st)]) : null});
+  ops.push({name:'SWAP', doc:'swap the top two items', fn: st => st.length > 1 ? st.slice(0,-2).concat([st[st.length-1], st[st.length-2]]) : null});
+  ops.push({name:'OVER', doc:'copy the second item onto the top', fn: st => st.length > 1 ? st.concat([st[st.length-2]]) : null});
+  ops.push({name:'ROT',  doc:'move the third item to the top', fn: st => st.length > 2 ? st.slice(0,-3).concat([st[st.length-2], st[st.length-1], st[st.length-3]]) : null});
+  ops.push({name:'DROP', doc:'discard the top item', fn: st => st.length ? st.slice(0,-1) : null});
+  // ---- syntax: build terms and formulas in reverse Polish order
+  const pool = ['x', 'y', 'z', 'w'];
+  axioms.forEach(a => freeVars(a.f).forEach(v => { if (isTermVar(mk(v)) && !pool.includes(v)) pool.push(v); }));
+  pool.forEach(v => add(v, 'push the variable ' + v, [], () => T_(mk(v))));
+  ops.push({name:'NEWVAR', doc:'push a brand-new variable (v1, v2, …) : infinitely many variables', fn: (st, ctx) => st.concat([T_(mk('v' + (++ctx.nv)))])});
+  for (const [h, s] of sig) add(h, (s.pred ? 'predicate' : 'function') + ' symbol, arity ' + s.ar + ' (pops its arguments)', Array(s.ar).fill('t'), (...a) => (s.pred ? F_ : T_)(mk(h, a.slice(0, s.ar))));
+  add('¬', 'negation', ['f'], a => F_(mk('¬', [a])));
+  for (const c of ['∧', '∨', '→', '↔']) add(c, c + ' of two formulas', ['f', 'f'], (a, b) => F_(mk(c, [a, b])));
+  for (const r of ['=', '≠'].concat(hasIn ? ['∈', '∉'] : [])) add(r, 'relation between two terms', ['t', 't'], (a, b) => F_(mk(r, [a, b])));
+  for (const q of ['∀', '∃']) add(q, q + ' binder: [variable, formula] → formula', ['t', 'f'], (v, a) => isVar(v) ? F_(mk(q + v.h, [a])) : null);
+  // ---- logical axiom schemas, instantiated by arbitrary formulas / terms taken from the stack
+  const schemas = LSCH.map((s, i) => ['L' + (i + 1), s]).concat([DEF_NE], hasIn ? [DEF_NI] : []);
+  for (const [nm, s] of schemas){
+    const f = parse(s), metas = [...freeVars(f)].filter(x => /^[ABCab]$/.test(x)).sort();
+    add(nm, 'axiom schema  ' + s + '   (pops ' + metas.join(', ') + ')', metas.map(m => m === m.toUpperCase() ? 'f' : 't'),
+      (...a) => { const mp = {}; metas.forEach((m, j) => mp[m] = a[j]); return P_(sub(f, mp)); });
   }
-  return j < 0 ? null : {f: L.h, k: L.a.length, j};
+  // ---- primitive rules and quantifier / equality axioms
+  ops.push({name:'MP', doc:'modus ponens on the top two theorems (either order)', fn: st => {
+    if (st.length < 2) return null;
+    const a = st[st.length-2], b = st[st.length-1];
+    if (a.k !== 'p' || b.k !== 'p') return null;
+    const mp = (i, x) => i.n.h === '→' && aeq(i.n.a[0], x.n) ? P_(i.n.a[1]) : null;
+    const r = mp(a, b) || mp(b, a);
+    return r ? st.slice(0, -2).concat([r]) : null;
+  }});
+  add('GEN', 'generalisation: [⊢φ, x] → ⊢ ∀x φ', ['p', 't'], (T, v) => isVar(v) ? P_(mk('∀' + v.h, [T])) : null);
+  add('FA', 'quantifier axiom: [φ, x, t] → ⊢ (∀x φ) → φ[t/x]', ['f', 't', 't'], (A, v, t) => isVar(v) ? P_(mk('→', [mk('∀' + v.h, [A]), sub(A, {[v.h]: t})])) : null);
+  add('QD', 'quantifier axiom: [A, B, x] → ⊢ ∀x(A→B) → (A → ∀x B), needs x not free in A', ['f', 'f', 't'],
+    (A, B, v) => isVar(v) && !freeVars(A).has(v.h) ? P_(mk('→', [mk('∀' + v.h, [mk('→', [A, B])]), mk('→', [A, mk('∀' + v.h, [B])])])) : null);
+  add('QEX', 'definition of ∃: [x, φ] → ⊢ ∃x φ ↔ ¬∀x ¬φ', ['t', 'f'],
+    (v, A) => isVar(v) ? P_(mk('↔', [mk('∃' + v.h, [A]), mk('¬', [mk('∀' + v.h, [mk('¬', [A])])])])) : null);
+  add('EQR', 'equality axiom: [t] → ⊢ t = t', ['t'], t => P_(mk('=', [t, t])));
+  add('EQL', 'Leibniz axiom: [φ, x, t, s] → ⊢ t = s → (φ[t/x] → φ[s/x])', ['f', 't', 't', 't'],
+    (A, v, t, s) => isVar(v) ? P_(mk('→', [mk('=', [t, s]), mk('→', [sub(A, {[v.h]: t}), sub(A, {[v.h]: s})])])) : null);
+  // ---- derived conveniences (provable from the above; they only shorten proofs)
+  add('ELIM', 'derived: ⊢ ∀x φ  ⇒  ⊢ φ (removes the quantifier: x becomes a free variable)', ['p'], T => isB(T) && T.h[0] === '∀' ? P_(T.a[0]) : null);
+  add('SUB', 'derived: [⊢φ, x, t] → ⊢ φ[t/x]  (closes an open statement by instantiation)', ['p', 't', 't'], (T, v, e) => isVar(v) ? P_(sub(T, {[v.h]: e})) : null);
+  add('SYM', 'derived: ⊢ a = b ⇒ ⊢ b = a (also ↔)', ['p'], T => (T.h === '=' || T.h === '↔') ? P_(mk(T.h, [T.a[1], T.a[0]])) : null);
+  add('RW', 'derived: [⊢T, ⊢ a = b] → T with the first occurrence of a replaced by b (also ↔)', ['p', 'p'],
+    (T, E) => { if (E.h !== '=' && E.h !== '↔') return null; const r = replaceFirst(T, E.a[0], E.a[1]); return r ? P_(r) : null; });
+  axioms.forEach((a, i) => add('AX' + (i + 1), 'your axiom: ' + a.src, [], () => P_(a.f)));
+  [...hoAll].sort().forEach(X => ops.push(subpOp(X, isVar)));
+  return ops;
 }
 
-function cancel(th, axioms){
-  if (th.h !== '=') return null;
-  const [L, R] = th.a;
-  if (L.h !== R.h || L.a.length !== R.a.length || !L.a.length || isB(L)) return null;
-  const d = L.a.map((x, j) => j).filter(j => !aeq(L.a[j], R.a[j]));
-  if (d.length !== 1) return null;
-  const ax = axioms.find(a => a.inj && a.inj.f === L.h && a.inj.k === L.a.length && a.inj.j === d[0]);
-  return ax ? {th: mk('=', [L.a[d[0]], R.a[d[0]]]), how: 'Cancellation (argument ' + (d[0] + 1) + ' of ' + L.h + '), licensed by "' + ax.src + '"'} : null;
+// bijective base-N numeration: ℕ ↔ all finite programs (0 = empty program)
+function toProgram(n, N){
+  const d = [], B = BigInt(N);
+  while (n > 0n){ d.push(Number((n - 1n) % B)); n = (n - 1n) / B; }
+  return d.reverse();
 }
+function fromProgram(digits, N){ let n = 0n; for (const d of digits) n = n * BigInt(N) + BigInt(d) + 1n; return n; }
 
-function loadAxioms(){
-  const res = [], sch = new Set(SCH), lines = $('ax').value.split('\n').map(l => l.trim());
+function execute(digits, ops){
+  const ctx = {nv: 0}; let st = []; const steps = [];
+  for (const d of digits){
+    const r = ops[d].fn(st, ctx);
+    if (r) st = r;
+    steps.push({d, name: ops[d].name, ok: !!r, top: st[st.length - 1]});
+  }
+  return {st, steps};
+}
+const theoremOf = st => { for (let i = st.length - 1; i >= 0; i--) if (st[i].k === 'p') return st[i].n; return null; };
+const showItem = it => !it ? '(empty stack)' : it.k === 'p' ? '⊢ ' + str(it.n) : (it.k === 't' ? 'term     ' : 'formula  ') + str(it.n);
+// ================= end of calculus =================
+
+function setup(){
+  const sch = new Set(SCH), lines = $('ax').value.split('\n').map(l => l.trim());
   lines.forEach(l => { if (/^@schematic\b/.test(l)) l.slice(10).split(/[\s,]+/).filter(Boolean).forEach(x => sch.add(x)); });
+  const axioms = [], hoAll = new Set();
   lines.forEach(line => {
     if (!line || line[0] === '#' || line[0] === '@') return;
     let f = parse(line);
     while (isB(f) && f.h[0] === '∀') f = f.a[0];
-    const ho = new Set([...syms(f)].filter(x => sch.has(x)));
-    res.push({f, k: (f.h === '=' || f.h === '↔') ? 'eq' : f.h === '→' ? 'imp' : 'fact', src: line, ho, inj: injInfo(f, ho)});
+    [...syms(f)].filter(x => sch.has(x)).forEach(x => hoAll.add(x));
+    axioms.push({f, src: line});
   });
-  return res;
-}
-
-function toDigits(n, N){
-  if (n === 0n) return [0];
-  const d = [], B = BigInt(N);
-  while (n > 0n){ d.unshift(Number(n % B)); n /= B; }
-  return d;
-}
-
-function derive(n, axioms){
-  const N = 3 + axioms.length, digits = toDigits(n, N), steps = [], d0 = digits[0];
-  let th;
-  if (d0 >= 3){ th = axioms[d0 - 3].f; steps.push([d0, 'Start with axiom: ' + axioms[d0 - 3].src, th]); }
-  else { th = mk('=', [mk('x'), mk('x')]); steps.push([d0, 'Start with ' + BUILTIN[d0] + ' (using x = x)', th]); }
-  for (let k = 1; k < digits.length; k++){
-    const d = digits[k]; let note, nt = null;
-    if (d === 0){ nt = th; note = 'Reflexivity: unchanged'; }
-    else if (d === 1){
-      if (['=', '↔', '≠'].includes(th.h)){ nt = mk(th.h, [th.a[1], th.a[0]]); note = 'Symmetry: swap sides'; }
-      else note = 'Symmetry: not applicable, unchanged';
-    }
-    else if (d === 2){ const c = cancel(th, axioms); if (c){ nt = c.th; note = c.how; } else note = 'Cancellation: no axiom licenses it here, unchanged'; }
-    else {
-      const ax = axioms[d - 3], r = applyAxiom(th, ax);
-      if (r){ nt = r.th; note = r.how + ' with "' + ax.src + '"'; }
-      else note = 'Axiom "' + ax.src + '": not applicable, unchanged';
-    }
-    if (nt) th = nt;
-    steps.push([d, note, th]);
-  }
-  return {N, digits, steps, th};
+  const {sig, hasIn} = collectSig(axioms, sch);
+  const ops = buildOps(axioms, sig, hasIn, hoAll);
+  return {axioms, ops, N: ops.length};
 }
 
 function showList(){
   const box = $('list'); box.innerHTML = '';
   try {
-    const ax = loadAxioms();
+    const S = setup();
     const pre = document.createElement('pre');
-    pre.textContent = BUILTIN.map((b, i) => i + ': ' + b + ' (built-in)').concat(ax.map((a, i) => (i + 3) + ': ' + a.src)).join('\n') + '\n=> N = ' + (3 + ax.length);
+    pre.textContent = S.ops.map((o, i) => i + ': ' + o.name + '  —  ' + o.doc).join('\n') + '\n=> N = ' + S.N + ' instructions';
     box.appendChild(pre);
-    return ax;
+    return S;
   } catch (e){ const d = document.createElement('div'); d.className = 'err'; d.textContent = e.message; box.appendChild(d); return null; }
 }
 
 function run(){
-  const ax = showList(); if (!ax) return;
+  const S = showList(); if (!S) return;
   const out = $('out'); out.innerHTML = '';
   const s = $('n').value.trim();
   if (!/^\d+$/.test(s)){ out.textContent = 'Please enter a non-negative integer.'; return; }
-  const r = derive(BigInt(s), ax);
+  const digits = toProgram(BigInt(s), S.N), r = execute(digits, S.ops), th = theoremOf(r.st);
+  const theorem = 'THEOREM #' + s + ':  ' + (th ? str(th) : '(no theorem on the stack: the program is empty or built only syntax)');
   const pre = document.createElement('pre');
-  const theorem = 'THEOREM #' + s + ':  ' + str(r.th);
   pre.textContent = theorem + '\n\n' +
-    'n = ' + s + ' → base ' + r.N + ': [' + r.digits.join(', ') + ']\n\n' +
-    r.steps.map(([d, note, th], i) => (i + 1) + '. digit ' + d + ' | ' + note + '\n     ⊢ ' + str(th)).join('\n') +
-    '\n\n' + theorem;
+    'n = ' + s + ' → bijective base ' + S.N + ': [' + digits.join(', ') + ']\nprogram: ' + (digits.map(d => S.ops[d].name).join(' ') || '(empty)') + '\n\n' +
+    r.steps.map((x, i) => (i + 1) + '. [' + x.d + '] ' + x.name + (x.ok ? '' : '  (no-op: stack does not fit)') + '\n     ' + showItem(x.top)).join('\n') +
+    '\n\nfinal stack (top last):\n' + (r.st.map(showItem).join('\n') || '(empty)') + '\n\n' + theorem;
   out.appendChild(pre);
 }
 
 function range(){
-  const ax = showList(); if (!ax) return;
+  const S = showList(); if (!S) return;
   const a = $('from').value.trim(), b = $('to').value.trim();
   if (!/^\d+$/.test(a) || !/^\d+$/.test(b)){ $('out').textContent = 'Enter non-negative integers.'; return; }
-  let lo = BigInt(a), hi = BigInt(b);  const lines = [];
-  for (let k = lo; k <= hi; k++){ const r = derive(k, ax); lines.push(k + ' [' + r.digits.join(',') + ']  ⊢ ' + str(r.th)); }
+  const lines = [];
+  for (let k = BigInt(a); k <= BigInt(b); k++){
+    const dg = toProgram(k, S.N), th = theoremOf(execute(dg, S.ops).st);
+    lines.push(k + '  ' + (dg.map(d => S.ops[d].name).join(' ') || '(empty)') + '  ⊢ ' + (th ? str(th) : '—'));
+  }
   const pre = document.createElement('pre'); pre.textContent = lines.join('\n');
   $('out').innerHTML = ''; $('out').appendChild(pre);
+}
+
+function encode(){
+  const S = showList(); if (!S) return;
+  const idx = new Map(S.ops.map((o, i) => [o.name, i]));
+  let digits = [];
+  for (const t0 of $('prog').value.trim().split(/\s+/).filter(Boolean)){
+    const t = MAP[t0] || t0;
+    if (!idx.has(t)){ $('out').textContent = 'Unknown instruction: ' + t0; return; }
+    digits.push(idx.get(t));
+  }
+  $('n').value = fromProgram(digits, S.N).toString();
+  run();
 }
 
 const EXT = '∀x ∀y ((∀z (z ∈ x ↔ z ∈ y)) → x = y)';
@@ -398,7 +440,7 @@ const PRESETS = {
   'KP': ['# KP: Δ0-separation and Δ0-collection using schematic P, F', EXT, FND, PAIR, UNI, SEP,
     '∀x ((∀y (y ∈ x → ∃z F(y, z))) → ∃u ∀y (y ∈ x → ∃z (z ∈ u ∧ F(y, z))))'],
   'Z_ω': ['# Z_ω: Zermelo set theory with Infinity', EXT, FND, PAIR, UNI, POW, SEP, INF],
-    'Church': [
+  'Church': [
     '# Church type theory, this implementation not use any lambda or passing types term, instead it purely functiom and predicates. ty(x, n) = "x has type level n" (0 = individuals, S(n) = predicates over level n).',
     '# x ∈ P means P(x). Lowercase ty/lvl/suc are ordinary function symbols; only F is schematic.',
     '# Levels are the naturals, so one axiom covers every order (the "arbitrarily infinite order").',
@@ -421,9 +463,12 @@ const PRESETS = {
 PRESETS['Church+AC'] = [...PRESETS['Church'],
   '# Axiom of choice at every level: ch picks a member of every nonempty level-S(n) predicate',
   '∀n (lvl(n) → ∀P ((ty(P, S(n)) ∧ ∃x (ty(x, n) ∧ x ∈ P)) → (ty(ch(P), n) ∧ ch(P) ∈ P)))'];
+// S(0)+S(0)=S(S(0)): instantiate AX4 (x:=S(0), y:=0), instantiate AX3 (x:=S(0)), rewrite.
+const EXAMPLES = {'PA': 'AX4 x 0 S SUB y 0 SUB AX3 x 0 S SUB RW'};
+
 for (const name in PRESETS){
   const b = document.createElement('button'); b.textContent = name;
-  b.onclick = () => { $('ax').value = PRESETS[name].join('\n'); run(); };
+  b.onclick = () => { $('ax').value = PRESETS[name].join('\n'); $('prog').value = EXAMPLES[name] || ''; run(); };
   $('presets').appendChild(b);
 }
 $('go').onclick = run;
@@ -439,7 +484,7 @@ $('plus').onclick = () => {
   field.value = (value + 1n).toString();
   run();
 };
-$('rng').onclick = range; $('ax').oninput = showList;
+$('rng').onclick = range; $('enc').onclick = encode; $('ax').oninput = showList;
 showList(); run();
 </script>
 </body>
